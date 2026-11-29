@@ -139,6 +139,53 @@ def identity_changes(given: dict, current: dict) -> list[str]:
     after = checked_user(given, current)
     return [k for k in IDENTITY if after[k] != current.get(k)]
 
+# An account Pilot gave (FEAT-74 lot 4) carries `source: "pilot"`: read-only
+# here, and it rules its perimeter for that user.
+PILOT_SOURCE = "pilot"
+
+
+def from_pilot(account: dict) -> bool:
+    return account.get("source") == PILOT_SOURCE
+
+
+def pilot_accounts(person: dict) -> list[dict] | None:
+    """The accounts Pilot gives a person, marked as Pilot's; None when it
+    sends none (a Pilot that does not hold accounts yet): the user keeps
+    theirs."""
+    if not isinstance(person, dict) or "comptes" not in person:
+        return None
+    return [{**a, "source": PILOT_SOURCE} for a in checked_accounts(person.get("comptes") or [])]
+
+
+def with_pilot_accounts(pilot: list[dict], held: list[dict]) -> list[dict]:
+    """A user's accounts once Pilot gave `pilot`: Pilot's, then those of the
+    module on a perimeter Pilot does not hold for them. While Pilot holds
+    none, the module's all stay."""
+    perimeters = {a["perimetre"].lower() for a in pilot}
+    return [dict(a) for a in pilot] + [dict(a) for a in held
+                                       if not from_pilot(a) and a["perimetre"].lower() not in perimeters]
+
+
+def mixed_accounts(stored: list[dict], given: list[dict]) -> list[dict]:
+    """The accounts of a user from Pilot after a change here: Pilot's as
+    stored, whatever `given` says of them, then the module's own from
+    `given`. Raises UserError when `given` changes a Pilot account's role or
+    adds one on a perimeter Pilot holds for the user."""
+    pilot = {_key(a): a for a in stored if from_pilot(a)}
+    perimeters = {k[0] for k in pilot}
+    own = []
+    for a in given:
+        held = pilot.get(_key(a))
+        if held is not None:
+            if a["role"] != held["role"]:
+                raise UserError(f"the account {a['compte']} on {a['perimetre']} comes from Pilot: it changes there")
+            continue
+        if a["perimetre"].lower() in perimeters:
+            raise UserError(f"the {a['perimetre']} accounts of this user come from Pilot: they change there")
+        own.append(a)
+    return [dict(a) for a in pilot.values()] + own
+
+
 def merge_accounts(current: list[dict], added: list[dict]) -> list[dict]:
     """`current` with `added`: an account already there (same perimeter and
     name, in any case) takes the new role when one is given, and keeps its

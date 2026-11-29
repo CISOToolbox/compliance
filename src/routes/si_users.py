@@ -24,7 +24,8 @@ from src.database import get_db
 from src.models import Project, SiUser, User
 from src.routes.auth_helpers import get_project_or_404
 from src.schemas import SiUserCreate, SiUsersImport, SiUsersSource, SiUserUpdate
-from src.si_users import UserError, account_conflict, checked_user, identity_changes, merge_accounts, parse_users_csv
+from src.si_users import (UserError, account_conflict, checked_user, from_pilot, identity_changes, merge_accounts,
+                          mixed_accounts, parse_users_csv)
 from src.si_users_sync import PILOT, fetch_directory, lock_project, pilot_available, pull
 
 router = APIRouter(prefix="/api", tags=["si-users"])
@@ -69,19 +70,23 @@ def _unique(final: list[dict]) -> None:
 _FROM_PILOT = "this user comes from Pilot's directory: only its accounts change here"
 
 
+def _from_pilot_entry(si_user: SiUser, given: dict) -> dict:
+    """The entry of a user from Pilot once `given`: its identity as it is,
+    Pilot's accounts as they are, the module's own from `given`."""
+    current = _entry(si_user)
+    if identity_changes(given, current):
+        raise UserError(_FROM_PILOT)
+    entry = checked_user(given, current)
+    entry["comptes"] = mixed_accounts(current["comptes"], entry["comptes"])
+    return entry
+
+
 async def _flush(db: AsyncSession) -> None:
     try:
         await db.flush()
     except IntegrityError:
         await db.rollback()
         raise HTTPException(status_code=409, detail="This email is already a user of the project")
-
-
-def _identity_changes(given: dict, current: dict) -> list[str]:
-    try:
-        return identity_changes(given, current)
-    except UserError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
 
 
 def _write(user: SiUser, entry: dict) -> list[str]:
@@ -130,9 +135,13 @@ async def update_si_user(project_id: uuid.UUID, si_user_id: uuid.UUID, body: SiU
     si_user = await _si_user_or_404(db, project_id, si_user_id)
     # null means "not sent", except for the date of departure, which it clears
     given = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None or k == "date_depart"}
-    if si_user.sync_source == PILOT and _identity_changes(given, _entry(si_user)):
-        raise HTTPException(status_code=409, detail=_FROM_PILOT)
-    entry = _checked(given, _entry(si_user))
+    if si_user.sync_source == PILOT:
+        try:
+            entry = _from_pilot_entry(si_user, given)
+        except UserError as exc:
+            raise HTTPException(status_code=409 if str(exc) == _FROM_PILOT else 422, detail=str(exc))
+    else:
+        entry = _checked(given, _entry(si_user))
     _unique([_entry(u) for u in await _users(db, project_id) if u.id != si_user.id] + [entry])
     changed = _write(si_user, entry)
     si_user.updated_at = datetime.now(timezone.utc)
@@ -180,9 +189,10 @@ async def import_si_users(project_id: uuid.UUID, body: SiUsersImport, request: R
         given = {"email": row["email"], **row["given"],
                  "comptes": merge_accounts(current["comptes"] if current else [], row["comptes"])}
         try:
-            if current and existing[row["email"]].sync_source == PILOT and identity_changes(given, current):
-                raise UserError(_FROM_PILOT)
-            after[row["email"]] = checked_user(given, current)
+            if current and existing[row["email"]].sync_source == PILOT:
+                after[row["email"]] = _from_pilot_entry(existing[row["email"]], given)
+            else:
+                after[row["email"]] = checked_user(given, current)
         except UserError as exc:
             errors.append(f"line {row['line']} ({row['email']}): {exc}")
     if errors:
@@ -246,6 +256,8 @@ async def set_si_users_source(project_id: uuid.UUID, body: SiUsersSource, reques
         for u in await _users(db, project_id):
             if u.sync_source == PILOT:
                 u.sync_source = ""
+            if any(from_pilot(a) for a in u.comptes or []):     # Pilot's accounts become the project's own
+                u.comptes = [{k: v for k, v in a.items() if k != "source"} for a in u.comptes]
     project.users_pilot_sync = body.pilot_sync
     await _flush(db)
     from src.audit import log_write

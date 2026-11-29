@@ -12,7 +12,8 @@
 // Pilot sends keep its identity (read-only here) and only their accounts
 // change in this tab.
 
-type UsrAccount = { perimetre: string; compte: string; role: string };
+// `source: "pilot"`: an account Pilot gave, read-only here (FEAT-74 lot 4).
+type UsrAccount = { perimetre: string; compte: string; role: string; source?: string };
 
 // The user being entered in the window: its id when it exists, and its
 // accounts as they stand in the window (saved with the user).
@@ -129,9 +130,10 @@ function _usrAccountsHtml(): string {
          + esc(_usrT("col_role")) + '</th><th></th></tr></thead><tbody>'
          + _usr.accounts.map(function(a, i) {
                return '<tr data-account="' + esc(a.perimetre + "/" + a.compte) + '"><td class="fw-600">' + esc(a.perimetre) + '</td><td class="ct-mono">' + esc(a.compte)
-                    + '</td><td>' + esc(a.role || "—") + '</td><td><button class="ct-btn" data-write data-variant="danger" data-size="xs" data-icon title="'
+                    + '</td><td>' + esc(a.role || "—") + '</td><td>' + (a.source === "pilot" ? _tBadge(_usrT("badge_pilot"), "blue")
+                    : '<button class="ct-btn" data-write data-variant="danger" data-size="xs" data-icon title="'
                     + esc(_usrT("btn_remove_account")) + '" aria-label="' + esc(_usrT("btn_remove_account")) + '" data-click="_usrAccountRemove" data-args=\'' + _da(i) + '\'>'
-                    + _icon("trash", 14) + '</button></td></tr>';
+                    + _icon("trash", 14) + '</button>') + '</td></tr>';
            }).join("")
          + '</tbody></table>';
 }
@@ -213,6 +215,8 @@ function _usrPendingAccount(): { account?: UsrAccount; error?: string } {
         return a.perimetre.toLowerCase() === acc.perimetre.toLowerCase() && a.compte.toLowerCase() === acc.compte.toLowerCase();
     });
     if (twice) return { error: _usrT("account_twice") };
+    const pilots = _usr.accounts.some(function(a) { return a.source === "pilot" && a.perimetre.toLowerCase() === acc.perimetre.toLowerCase(); });
+    if (pilots) return { error: _usrT("account_pilot_perimeter", { perimeter: acc.perimetre }) };
     return { account: acc };
 }
 
@@ -232,7 +236,11 @@ function _usrAccountAdd(): boolean {
     return true;
 }
 
-function _usrAccountRemove(i: number) { _usr.accounts.splice(i, 1); _usrRedrawAccounts(); }
+function _usrAccountRemove(i: number) {
+    if (_usr.accounts[i] && _usr.accounts[i].source === "pilot") return;   // Pilot's: it changes there
+    _usr.accounts.splice(i, 1);
+    _usrRedrawAccounts();
+}
 
 function _usrValue(id: string): string {
     const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null;
@@ -243,7 +251,7 @@ function _usrValue(id: string): string {
 function _usrOpen(u: MonAny | null) {
     if (!window.ct_modal) return;
     _usr.editing = u ? u.id : null;
-    _usr.accounts = ((u && u.comptes) || []).map(function(a: UsrAccount) { return { perimetre: a.perimetre, compte: a.compte, role: a.role || "" }; });
+    _usr.accounts = ((u && u.comptes) || []).map(function(a: UsrAccount) { return { perimetre: a.perimetre, compte: a.compte, role: a.role || "", source: a.source }; });
     _usrPerimeter = "";
     _usrRegisterPicker();
     window.ct_modal.open({

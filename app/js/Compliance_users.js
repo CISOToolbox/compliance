@@ -125,9 +125,10 @@ function _usrAccountsHtml() {
         + esc(_usrT("col_role")) + '</th><th></th></tr></thead><tbody>'
         + _usr.accounts.map(function (a, i) {
             return '<tr data-account="' + esc(a.perimetre + "/" + a.compte) + '"><td class="fw-600">' + esc(a.perimetre) + '</td><td class="ct-mono">' + esc(a.compte)
-                + '</td><td>' + esc(a.role || "—") + '</td><td><button class="ct-btn" data-write data-variant="danger" data-size="xs" data-icon title="'
-                + esc(_usrT("btn_remove_account")) + '" aria-label="' + esc(_usrT("btn_remove_account")) + '" data-click="_usrAccountRemove" data-args=\'' + _da(i) + '\'>'
-                + _icon("trash", 14) + '</button></td></tr>';
+                + '</td><td>' + esc(a.role || "—") + '</td><td>' + (a.source === "pilot" ? _tBadge(_usrT("badge_pilot"), "blue")
+                : '<button class="ct-btn" data-write data-variant="danger" data-size="xs" data-icon title="'
+                    + esc(_usrT("btn_remove_account")) + '" aria-label="' + esc(_usrT("btn_remove_account")) + '" data-click="_usrAccountRemove" data-args=\'' + _da(i) + '\'>'
+                    + _icon("trash", 14) + '</button>') + '</td></tr>';
         }).join("")
         + '</tbody></table>';
 }
@@ -214,6 +215,9 @@ function _usrPendingAccount() {
     });
     if (twice)
         return { error: _usrT("account_twice") };
+    const pilots = _usr.accounts.some(function (a) { return a.source === "pilot" && a.perimetre.toLowerCase() === acc.perimetre.toLowerCase(); });
+    if (pilots)
+        return { error: _usrT("account_pilot_perimeter", { perimeter: acc.perimetre }) };
     return { account: acc };
 }
 /** The add line of the window: the account joins the list, the line empties.
@@ -238,7 +242,12 @@ function _usrAccountAdd() {
         el.value = ""; });
     return true;
 }
-function _usrAccountRemove(i) { _usr.accounts.splice(i, 1); _usrRedrawAccounts(); }
+function _usrAccountRemove(i) {
+    if (_usr.accounts[i] && _usr.accounts[i].source === "pilot")
+        return; // Pilot's: it changes there
+    _usr.accounts.splice(i, 1);
+    _usrRedrawAccounts();
+}
 function _usrValue(id) {
     const el = document.getElementById(id);
     return el ? el.value.trim() : "";
@@ -248,7 +257,7 @@ function _usrOpen(u) {
     if (!window.ct_modal)
         return;
     _usr.editing = u ? u.id : null;
-    _usr.accounts = ((u && u.comptes) || []).map(function (a) { return { perimetre: a.perimetre, compte: a.compte, role: a.role || "" }; });
+    _usr.accounts = ((u && u.comptes) || []).map(function (a) { return { perimetre: a.perimetre, compte: a.compte, role: a.role || "", source: a.source }; });
     _usrPerimeter = "";
     _usrRegisterPicker();
     window.ct_modal.open({

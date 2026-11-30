@@ -1189,7 +1189,7 @@
       "relationship": "intersect"
     },
     {
-      "source_ref": "C6.5.1",
+      "source_ref": "CC6.5.1",
       "target_ref": "A.5.12",
       "relationship": "intersect"
     },
@@ -1209,12 +1209,12 @@
       "relationship": "intersect"
     },
     {
-      "source_ref": "C6.5.1",
+      "source_ref": "CC6.5.1",
       "target_ref": "A.7.14",
       "relationship": "intersect"
     },
     {
-      "source_ref": "C6.5.1",
+      "source_ref": "CC6.5.1",
       "target_ref": "A.8.10",
       "relationship": "intersect"
     },

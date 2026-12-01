@@ -109,15 +109,15 @@ def build_digest_html(due: list[dict], today: date, project_names: dict) -> str:
     )
 
 
-async def _collect_recipients(db, due: list[dict]) -> list[str]:
+async def _collect_recipients(db, due: list[dict], directory) -> list[str]:
     recips: set[str] = set()
     for r in os.getenv("COMPLIANCE_PROOF_RECIPIENTS", "").split(","):
         r = r.strip()
         if r:
             recips.add(r)
     for e in due:
-        if "@" in e["owner"]:
-            recips.add(e["owner"])
+        # The owner: the person, or every active holder of the function (FEAT-76).
+        recips.update(directory.emails(e["owner"]))
     owner_ids = (await db.execute(
         select(Project.owner_id).where(Project.owner_id.isnot(None))
     )).scalars().all()
@@ -247,14 +247,23 @@ async def run_now(db, force: bool = False) -> dict:
             return {"due_count": len(due), "sent": False, "reason": "unchanged_recent",
                     "measures_created": measures_created}
 
-    recipients = await _collect_recipients(db, due)
+    from src.directory_refs_common import DirectoryUnavailable
+    from src.routes.directory_proxy import load_directory
+    try:
+        directory = await load_directory(db)
+    except DirectoryUnavailable as e:
+        # The owners cannot be resolved: nothing is recorded as sent, the next tick tries again.
+        return {"due_count": len(due), "sent": False, "reason": "directory_unavailable",
+                "detail": str(e), "measures_created": measures_created}
+    recipients = await _collect_recipients(db, due, directory)
     if not recipients:
         return {"due_count": len(due), "sent": False, "reason": "no_recipients",
                 "measures_created": measures_created}
 
     names = {str(p.id): (p.name or "") for p in
              (await db.execute(select(Project))).scalars().all()}
-    html = build_digest_html(due, today, names)
+    # The digest names the owner, never the reference it is stored as.
+    html = build_digest_html([dict(e, owner=directory.label(e["owner"])) for e in due], today, names)
     subject = f"[CISO Toolbox] {len(due)} compliance evidence item(s) to renew"
     sent_to, errors = [], []
     for r in recipients:
@@ -314,9 +323,10 @@ async def _maybe_run() -> None:
             from src.audit import log_write
             await log_write(db, None, None, "proof.expiry_digest", actor="scheduler",
                             entity_type="proof", details=result)
-        await _set_setting(db, "proof_notify.last_run", now.isoformat())
+        if (result or {}).get("reason") != "directory_unavailable":     # else the next tick tries again
+            await _set_setting(db, "proof_notify.last_run", now.isoformat())
         await db.commit()
-        logger.info("proof-expiry check: %s", result)
+        (logger.warning if (result or {}).get("reason") == "directory_unavailable" else logger.info)("proof-expiry check: %s", result)
 
 
 async def run_scheduler() -> None:

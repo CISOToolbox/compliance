@@ -139,6 +139,14 @@ async def on_startup():
     # FEAT-73 — daily automated monitoring (see src/collection/scheduler.py).
     from src.collection.scheduler import run_scheduler as run_collection_scheduler
     app.state.collection_task = asyncio.create_task(run_collection_scheduler())
+    # Older owner values (an email, a name) become references to the
+    # directory once it answers (FEAT-76).
+    from src.database import async_session
+    from src.directory_common import run_ref_conversion
+    from src.models import ProjectMeasure, ProjectProof
+    from src.routes.directory_proxy import load_directory
+    app.state.refs_task = asyncio.create_task(run_ref_conversion(
+        async_session, load_directory, [(ProjectMeasure, "responsable"), (ProjectProof, "owner")]))
 
 
 async def _ensure_default_project():

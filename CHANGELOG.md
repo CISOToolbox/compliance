@@ -3,6 +3,131 @@
 Every release has its section here, written at release time from the
 changes since the previous one and published as the GitHub release notes.
 
+## 1.4.0 — 2026-12-02
+
+### Added
+
+- Owner and responsible pickers offer the organisation's functions above the people, and store a reference that follows a renamed person or function (shared)
+- Without Pilot, the module keeps its own functions, managed in its settings (shared)
+- Measure responsibles and evidence owners reference the directory
+- Keep Pilot's accounts and match review accounts by login on the perimeter
+- Accounts from Pilot are read-only and rule their perimeter
+- A user's status and contract type in Pilot's words (export schema rev 2)
+- Status and contract type in the Users tab
+- A user's status and contract type are two notions
+- Follow Pilot's directory from the Users tab
+- A project's users can follow Pilot's directory
+- A Users tab, with the accounts of each user
+- GH-04 matches the members to the accounts of the project's users
+- The users of a project and their accounts per perimeter, entered or imported
+- GH-03 judges two-factor authentication person by person
+- Each collection gives the state of every resource and a JSON record
+- A collector needing a directory of the people is not activated
+- Show what a connection test read, open a monitoring's history in a window
+- A repository the plan cannot protect is a GitHub finding
+- Read a GitHub organisation live, with a read-only token
+- A failed STS fallback names both regions asked
+- Run a monitoring again from the monitoring panel
+- Live AWS connections on screen, with the role template
+- Read AWS live through an assumed read-only role
+- Edit a connection, and say which requirement a proposal serves
+- The automated monitoring on screen — measure window, panel, collected proofs
+- List a project's monitorings
+- Deleting a monitored measure stops its monitoring
+- The coverage of a framework, and suggestions the project confirms or rejects
+- The status and Pilot's posture read the collected proofs
+- The daily monitoring loop, the tiered purge and the alert after two days of errors
+- Exclusions of monitoring findings, temporary ones through the derogation register
+- The history of a collected proof, its raw data, and a monitoring's settings
+- Activate the monitoring of a measure, and lock what it owns
+- Monitors, collected versions and exclusions, and one collection end to end
+- The GitHub collector rules over MedSecure's demonstration data
+- The AWS collector rules over MedSecure's demonstration data
+- Connection routes and the simulated provider's connection test
+- Project-scoped connections with encrypted secrets
+- Name the not-assessable status on screen
+- Collected proof validity and the unassessable status
+- Derive a collection result from the source data and the exclusions
+- Choose the collected versions a tiered retention keeps
+- Ship the AWS and GitHub collector catalog and its loader
+- Every proof has a source, kept by the server (export schema rev 2)
+- The screen shows the status the server computed
+- Compute the compliance status on the server, for the screen and the posture
+- A bulk selection can stand for more items than its keys, with a change callback (shared)
+- Finding view target can link to a page (shared)
+- Typed date field and calendar for every date input (frontend)
+
+### Fixed
+
+- People who left keep their name where they own something; a notification run waits while Pilot cannot be read; switching the directory source carries the references over and is refused while Pilot cannot be read (shared)
+- Framework mappings name the requirements their frameworks ship
+- Drop the users' account state and last login, export schema rev 4
+- A modal window takes the size it asks for (shared)
+- One finding per resource, and a two-factor filter GitHub ignored is unreadable
+- Refuse a catalog whose needs are not a list of known needs
+- An edit always clears the last test, and an overtaken test says so
+- A late answer does not overwrite a newer connection test or window
+- Keep the GitHub token on api.github.com and say GitHub's refusals as they are
+- A run ended elsewhere redraws the panel shown
+- A run from the panel leaves a form being typed as it is
+- The register's redraw keeps the search too
+- A resumed monitoring keeps its settings, and one the server stopped is not resumed
+- Reactivating a stopped monitoring resumes it and its proof
+- STS falls back to us-east-1, an unlocated bucket is unreadable, probes keep the guard
+- Live AWS reads per review — protected resources, per-rule minimisation, least-privilege role
+- The live AWS hint names the stack's RoleArn output
+- Only the latest derogation load is kept
+- The derogations landing during a search keep its focus, and are asked once
+- A search field keeps its focus while its list redraws
+- No autocapitalisation on connection fields
+- Register the connection mode picker
+- A webapp mends only revocations that have no date, not one made with no evaluator named
+- A retired collector keeps its last real collection in view, and only a system stop says retired
+- An automatic revocation is journaled, and a webapp's older revocations get their who and when at load
+- A retirement reads nothing, so it keeps the last result; the stop is journaled and shown with its reason
+- A derogation's revocation has its own who and when, the approval stays
+- A collector retired from the catalog stops its monitoring and is told once
+- A measure window closed while the server writes is not reopened
+- An orphan collected proof is the people's, a stopped monitoring ages daily, and a reopened measure window keeps its caller waiting
+- An aged-out stopped monitoring is an expired proof, and a copy or an import leaves the collected proofs behind
+- The measure window reopens fresh after a monitoring change, and the screen review points
+- A proposal names its collector only, the reason shows on hover
+- A refused monitoring form says why next to its fields
+- The catalog's data folder no longer shares its module's name
+- Look again after a press, retry only a failed request, never keep a press that ended elsewhere
+- A redraw lets a press finish and survives a removed field; an unreachable status is asked again, then said
+- A field being typed in anywhere on the page defers the redraw
+- The status never fails the load, a late answer never wins, a redraw waits for the field being typed in
+- An unreadable expiry proves nothing, and the posture rounds half up like the screen
+- Every panel asks for the status again, so a decision taken elsewhere shows
+- The downloaded files have English names
+- The whole prompt follows the language whatever its spelling
+- The remaining texts held in one language are English
+- The language of an answer is read whatever its spelling (ai)
+- The last shared texts come from the dictionaries (front)
+- Texts held in one language are English
+- The shared widgets take their texts from the dictionaries (front)
+- A language nobody chose is English (api)
+- Digest e-mails use the words of the interface (api)
+- Digest e-mails, sync errors and the default project name are written in English (api)
+- The controls without a framework are named in both languages on the dashboard
+- Generated texts use the words of the interface (api)
+- Generated measures, findings and register checks are written in English (api)
+- Module texts follow the interface language (dashboard)
+- The error messages of every module are written in English (api)
+- Filter pills are 36 px high under 768 px (frontend)
+- Finding view target styled by shared classes (shared)
+- Scope the date guard to its modal or form (frontend)
+- Show a visible message under an invalid date entry (frontend)
+- Keep the calendar open while it re-renders (frontend)
+
+### Tests
+
+- A resumed monitoring keeps its parameters
+- A refused AssumeRole is never retried in us-east-1
+- Every proof has a source the client cannot set
+- The server computes the compliance status the screen and the posture read
+
 ## 1.3.0 — 2026-11-07
 
 ### Added

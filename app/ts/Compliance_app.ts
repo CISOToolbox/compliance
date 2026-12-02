@@ -722,6 +722,14 @@ function ensureKeys() {
 // ═══════════════════════════════════════════════════════════════════════
 // RENDERING
 // ═══════════════════════════════════════════════════════════════════════
+/** The name an owner or responsible value stands for: a person or a function
+ *  of the directory (FEAT-76), else the value as stored. */
+function _ownerLabel(value: string | null | undefined): string {
+    return typeof window._dirResolve === "function" ? window._dirResolve(value) : (value || "");
+}
+// The names references resolve to arrive with the directory.
+document.addEventListener("ct:directory", function() { if (typeof D !== "undefined" && D) renderAll(); });
+
 function renderAll() {
     renderSidebar();
     if (_currentPanel === "dashboard") renderDashboard();
@@ -1440,7 +1448,7 @@ function _createMesureForNc(prefill: { title: string; description: string }): Pr
         hideFields: ["type"],
         statusOptions: statusOpts,
         defaultStatus: "planifie",
-        ownerPicker: { pickerId: "compliance-nc-measure-owner", directoryUrl: "api/directory" }
+        ownerPicker: { pickerId: "compliance-nc-measure-owner", directoryUrl: "api/directory", refs: true }
     }).then(function(result: any) {
         if (!result || result.__deleted || result.__advanced) return null;
         _saveState();
@@ -1664,7 +1672,7 @@ function _renderFwMesures(fwId: string, label: string) {
     const mesures = D.mesures.filter(m => {
         if (!fwMesureIds.has(m.id) && m.id !== _editingMesure) return false;
         if (!filter) return true;
-        return (m.id + " " + (m.description||"") + " " + (m.responsable||"")).toLowerCase().includes(filter);
+        return (m.id + " " + (m.description||"") + " " + _ownerLabel(m.responsable)).toLowerCase().includes(filter);
     });
 
     let h = `<h2 class="ct-ink ct-mb-4">${t("comp.mes.title", {label: esc(label)})}</h2>`;
@@ -1699,7 +1707,7 @@ function _renderFwMesures(fwId: string, label: string) {
                 { key: "statut",      label: t("comp.mes.col_statut"),      width: "100px",
                   render: m => _mesureBadge(m as ComplianceMesure) },
                 { key: "responsable", label: t("comp.mes.col_responsable"), width: "120px",
-                  render: m => esc(m.responsable || "—") },
+                  render: m => esc(_ownerLabel(m.responsable) || "—") },
                 { key: "date_cible",  label: t("comp.mes.col_echeance"),    width: "110px",
                   render: m => esc(m.date_cible || "—") },
                 { key: "recurrence",  label: t("comp.mes.col_recurrence"),  width: "110px",
@@ -1812,7 +1820,7 @@ window._editMesureRow = function(row: { id: string; __fwId?: string | null; __fw
         hideFields: ["type"],
         statusOptions: statusOpts,
         defaultStatus: "planifie",
-        ownerPicker: { pickerId: "compliance-measure-owner", directoryUrl: "api/directory" },
+        ownerPicker: { pickerId: "compliance-measure-owner", directoryUrl: "api/directory", refs: true },
         onAddNote: function(_entry, fullLog) {
             (m as unknown as Record<string, unknown>).progress_log = fullLog;
             if (typeof _persist === "function") _persist("measure", m.id, { progress_log: fullLog });
@@ -1899,7 +1907,7 @@ window._createMesureUnified = function(fwId: string | null, linkIdx: number | nu
         hideFields: ["type"],
         statusOptions: statusOpts,
         defaultStatus: "planifie",
-        ownerPicker: { pickerId: "compliance-new-measure-owner", directoryUrl: "api/directory" },
+        ownerPicker: { pickerId: "compliance-new-measure-owner", directoryUrl: "api/directory", refs: true },
         extraFields: [
             { key: "recurrence",       label: t("comp.mes.label_recurrence"),       type: "select", options: recurrenceOpts, value: "" },
             { key: "dernier_controle", label: t("comp.mes.label_dernier_controle"), type: "date",   value: "" }
@@ -2288,7 +2296,7 @@ function _showMesureModal() {
     ["planifie","en_cours","termine"].forEach(function(s) { h += '<option value="' + s + '"' + (m.statut===s?" selected":"") + '>' + _statutLabel(s) + '</option>'; });
     h += '</select></label>';
     h += '<label class="fs-xs">' + esc(t("comp.mes.label_echeance")) + ' <input type="date" value="' + esc(m.date_cible||"") + '" data-change="_updateMesure" data-args=\'' + _da(mid,"date_cible") + '\' data-pass-value /></label>';
-    h += '<label class="fs-xs">' + esc(t("comp.mes.label_responsable")) + ' ' + _dirPicker(m.responsable||"", "_updateMesure", _da(mid,"responsable")) + '</label>';
+    h += '<label class="fs-xs">' + esc(t("comp.mes.label_responsable")) + ' ' + _dirRefPicker(m.responsable||"", "_updateMesure", _da(mid,"responsable")) + '</label>';
     h += '<label class="fs-xs">' + esc(t("comp.mes.label_recurrence"));
     h += '<select data-change="_updateMesure" data-args=\'' + _da(mid,"recurrence") + '\' data-pass-value><option value="">—</option>';
     ["ponctuel","quotidienne","mensuelle","trimestrielle","semestrielle","annuelle"].forEach(function(r) { h += '<option value="' + r + '"' + (m.recurrence===r?" selected":"") + '>' + _recLabel(r) + '</option>'; });
@@ -2688,7 +2696,7 @@ function _showPreuveModal() {
             slotId: "preuve-owner-slot", pickerId: "preuve-owner",
             value: String((p as unknown as Record<string, unknown>).owner || ""),
             placeholder: t("misc.search"),
-            directoryUrl: "api/directory", sourceUrl: null,
+            directoryUrl: "api/directory", sourceUrl: null, refs: true,
         });
     }
 }
@@ -2697,9 +2705,9 @@ window._closePreuveModal = function() {
     // Capture the Responsable from the directory picker (pick or free text)
     // before tearing the modal down — persists via _updatePreuveField.
     var _up = (window as unknown as { ct_userpicker?: any }).ct_userpicker;
-    if (_editingPreuve && _up && _up.getValue) {
+    if (_editingPreuve && _up && _up.getRef) {
         try {
-            var _ownerVal = _up.getValue("preuve-owner");
+            var _ownerVal = _up.getRef("preuve-owner");
             if (_ownerVal !== undefined && _ownerVal !== null) {
                 _updatePreuveField(_editingPreuve, "owner", String(_ownerVal));
             }
@@ -2769,7 +2777,7 @@ function renderPlan() {
     const filter = _planFilter.toLowerCase();
     const mesures = D.mesures.filter(m => {
         if (!filter) return true;
-        return (m.id + " " + (m.description||"") + " " + (m.responsable||"")).toLowerCase().includes(filter);
+        return (m.id + " " + (m.description||"") + " " + _ownerLabel(m.responsable)).toLowerCase().includes(filter);
     });
 
     let h = `<div class="ct-flex ct-gap-2 ct-items-center ct-mb-3">
@@ -2802,7 +2810,7 @@ function renderPlan() {
                 { key: "statut",      label: t("comp.mes.col_statut"),      width: "100px",
                   render: m => _mesureBadge(m as ComplianceMesure) },
                 { key: "responsable", label: t("comp.mes.col_responsable"), width: "120px",
-                  render: m => esc(m.responsable || "—") },
+                  render: m => esc(_ownerLabel(m.responsable) || "—") },
                 { key: "date_cible",  label: t("comp.mes.col_echeance"),    width: "110px",
                   render: m => esc(m.date_cible || "—") },
                 { key: "recurrence",  label: t("comp.mes.col_recurrence"),  width: "110px",
@@ -3164,11 +3172,13 @@ window.AI_APP_CONFIG = {
     settingsExtraHTML: function() {
         return (typeof _demoSettingsHTML === "function" ? _demoSettingsHTML() : "") +
             (window._ctSmtpSettingsHTML ? window._ctSmtpSettingsHTML() : "") +
-            (window._ctProxySettingsHTML ? window._ctProxySettingsHTML() : "") + (window._ctUsersSettingsHTML ? window._ctUsersSettingsHTML() : "");
+            (window._ctProxySettingsHTML ? window._ctProxySettingsHTML() : "") + (window._ctUsersSettingsHTML ? window._ctUsersSettingsHTML() : "") +
+            (window._dirFunctionsSettingsHTML ? window._dirFunctionsSettingsHTML() : "");
     },
     onSettingsRendered: function() {
         if (typeof _wireDemoSettings === "function") _wireDemoSettings();
         if (window._ctSmtpSettingsLoad) window._ctSmtpSettingsLoad();
         if (window._ctProxySettingsLoad) window._ctProxySettingsLoad(); if (window._ctUsersSettingsLoad) window._ctUsersSettingsLoad();
+        if (window._dirFunctionsSettingsLoad) window._dirFunctionsSettingsLoad();
     }
 };

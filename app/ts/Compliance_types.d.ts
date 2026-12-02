@@ -342,6 +342,7 @@ declare var _renderSnapshotsPanel: ((opts: any) => Promise<void>) | undefined;
 declare var _demoSettingsHTML: (() => string) | undefined;
 declare var _wireDemoSettings: (() => void) | undefined;
 declare var _dirPicker: (currentValue: string | null | undefined, handler: string, argsJson: string) => string;
+declare var _dirRefPicker: (currentValue: string | null | undefined, handler: string, argsJson: string) => string;
 
 /** Snapshot entry (CtSnapshot shape from the local master, redeclared locally:
  *  cisotoolbox_backend.d.ts types _getSnapshots() as Promise<unknown[]>). */
@@ -355,6 +356,9 @@ interface ComplianceSnapshotEntry {
 /* ── Window globals set by the app ──────────────────────────────── */
 
 interface Window {
+    _dirResolve?: (value: string | null | undefined) => string;   /* directory_picker.js */
+    _dirFunctionsSettingsHTML?: () => string;                       /* directory_picker.js */
+    _dirFunctionsSettingsLoad?: () => void;
     COMPLIANCE_INIT_DATA?: ComplianceInitData;
     COMPLIANCE_REF?: Record<string, ComplianceRefEntry>;
     COMPLIANCE_DESCRIPTIONS?: Record<string, Record<string, string>>;

@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from fastapi import HTTPException  # noqa: E402
 
-from src.ai_proxy_common import _parse_lax_or_refuse, _provider_complete, call_llm  # noqa: E402
+from src.ai_proxy_common import _hit_output_cap, _parse_lax_or_refuse, _provider_complete, _reply_text, call_llm  # noqa: E402
 from src.routes.ai import router  # noqa: E402
 
 
@@ -51,3 +51,45 @@ def test_parse_lax_rejects_non_json():
     with pytest.raises(HTTPException) as exc:
         _parse_lax_or_refuse("sorry, I cannot help with that")
     assert exc.value.status_code == 502
+
+
+# ── The reply text, whatever shape the provider gives it (BUG-176) ──
+
+
+
+@pytest.mark.parametrize("provider, data, text", [
+    ("custom", {"choices": [{"message": {"content": "plain"}}]}, "plain"),
+    # Mistral and other OpenAI-compatible providers: a list of parts, the
+    # reasoning of a thinking model first.
+    ("custom", {"choices": [{"message": {"content": [
+        {"type": "thinking", "thinking": [{"type": "text", "text": "hmm"}]},
+        {"type": "text", "text": '{"products": '},
+        {"type": "text", "text": "[]}"},
+    ]}}]}, '{"products": []}'),
+    ("openai", {"choices": [{"message": {"content": None}}]}, ""),
+    ("openai", {"choices": []}, ""),
+    ("anthropic", {"content": [{"type": "thinking", "thinking": "hmm"}, {"type": "text", "text": "answer"}]},
+     "answer"),
+    ("bedrock", {"content": [{"type": "text", "text": "a"}, {"type": "text", "text": "b"}]}, "ab"),
+    ("gemini", {"candidates": [{"content": {"parts": [{"text": "g1"}, {"text": "g2"}]}}]}, "g1g2"),
+    ("gemini", {"candidates": [{"content": {"parts": [{"text": "hmm", "thought": True}, {"text": "g"}]}}]}, "g"),
+    ("gemini", {"candidates": []}, ""),
+])
+def test_the_reply_text_is_always_a_string(provider, data, text):
+    assert _reply_text(provider, data) == text
+
+
+@pytest.mark.parametrize("provider, data, capped", [
+    # A reasoning model reached through the custom provider spends the whole
+    # budget thinking: finish_reason "length", no answer part.
+    ("custom", {"choices": [{"finish_reason": "length", "message": {"content": [
+        {"type": "thinking", "thinking": []}]}}]}, True),
+    ("custom", {"choices": [{"finish_reason": "stop", "message": {"content": "ok"}}]}, False),
+    ("custom", {"stop_reason": "max_tokens"}, True),
+    ("openai", {"choices": [{"finish_reason": "length"}]}, True),
+    ("anthropic", {"stop_reason": "max_tokens"}, True),
+    ("anthropic", {"stop_reason": "end_turn"}, False),
+    ("gemini", {"candidates": [{"finishReason": "MAX_TOKENS"}]}, True),
+])
+def test_a_reply_cut_at_the_output_cap_is_detected(provider, data, capped):
+    assert _hit_output_cap(provider, data) is capped
